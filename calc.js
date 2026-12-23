@@ -208,4 +208,37 @@ function rowCapacity({ length, side, gap, rows, levels }) {
   return { perRow, positions: perRow * rows, pallets: perRow * rows * levels };
 }
 
-if (typeof module !== "undefined") module.exports = { CONTAINERS, parseNumber, totals, fitOneType, palletPositions, rowCapacity };
+// Lý do một ô nhập không dùng được, hoặc "" nếu hợp lệ.
+function fieldProblem(text, { integer = false, zero = false } = {}) {
+  const s = String(text).trim(), n = parseNumber(s);
+  if (!s) return "chưa nhập";
+  if (/^[1-9]\d{0,2}([.,]\d{3})+$/.test(s)) return "không gõ dấu phân cách hàng nghìn";
+  if (!Number.isFinite(n)) return "không phải số hợp lệ";
+  if (n === 0 && !zero) return "phải lớn hơn 0";
+  if (integer && !Number.isInteger(n)) return "phải là số nguyên";
+  return "";
+}
+
+// Chỉ dùng trên trang web: đánh dấu các ô sai và trả về thông báo nêu rõ dòng, tên ô.
+function checkInputs(inputs, rowName, options) {
+  const problems = [];
+  for (const input of inputs) {
+    const why = fieldProblem(input.value, options[input.name]);
+    input.setAttribute("aria-invalid", why ? "true" : "false");
+    if (!why) continue;
+    const tr = input.closest("tr"), label = input.getAttribute("aria-label") || input.labels[0].textContent.trim();
+    problems.push(`${tr ? `${rowName} ${tr.sectionRowIndex + 1}, ` : ""}${label}: ${why}.`);
+  }
+  const more = problems.length - 3;
+  return problems.slice(0, 3).join(" ") + (more > 0 ? ` Còn ${more} ô khác cần sửa.` : "");
+}
+
+// Xóa một dòng rồi đưa con trỏ tới nút Xóa kế bên, để dùng tiếp được bằng bàn phím.
+function removeRow(tr) {
+  const next = tr.nextElementSibling || tr.previousElementSibling;
+  if (!next) return;
+  tr.remove();
+  next.querySelector("button").focus();
+}
+
+if (typeof module !== "undefined") module.exports = { CONTAINERS, parseNumber, totals, fitOneType, palletPositions, rowCapacity, fieldProblem };

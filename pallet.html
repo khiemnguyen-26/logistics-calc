@@ -13,7 +13,7 @@
 
 <h2>1. Cần bao nhiêu vị trí?</h2>
 <p>Mỗi dòng là một mã hàng (SKU). Nếu đã biết số pallet, nhập số pallet vào ô "Số thùng" và để "Thùng/pallet" là 1.</p>
-<p><label>Số tầng xếp chồng <input id="levels" inputmode="numeric" size="4" value="3"></label></p>
+<p><label>Số tầng xếp chồng <input id="levels" name="levels" inputmode="numeric" size="4" value="3"></label></p>
 <div class="wrap"><table id="input">
   <thead><tr><th>Mã hàng</th><th>Số thùng</th><th>Thùng/pallet</th><th></th></tr></thead>
   <tbody id="rows"></tbody>
@@ -58,16 +58,18 @@ function addRow(values) {
     td.append(input);
   });
   const del = Object.assign(document.createElement("button"), { type: "button", textContent: "Xóa" });
-  del.onclick = () => { if ($("rows").rows.length > 1) { tr.remove(); render(); } };
+  del.onclick = () => { removeRow(tr); render(); };
   tr.insertCell().append(del);
 }
 
 function render() {
   const trs = [...$("rows").rows], levels = parseNumber($("levels").value);
   trs.forEach((tr, i) => { tr.cells[0].textContent = `SKU ${i + 1}`; });
+  const whole = { levels: { integer: true }, cartons: { integer: true }, perPallet: { integer: true }, rows: { integer: true }, gap: { zero: true } };
   let need = null;
-  $("error").textContent = $("result").innerHTML = "";
-  try {
+  $("result").innerHTML = "";
+  $("error").textContent = checkInputs([$("levels"), ...$("rows").querySelectorAll("input")], "SKU", whole);
+  if (!$("error").textContent) {
     need = palletPositions(trs.map((tr) => Object.fromEntries(fields.map(([f]) => [f, parseNumber(tr.querySelector(`[name=${f}]`).value)]))), levels);
     $("result").innerHTML = `<table>
       <tr><th>Mã hàng</th><th>Số pallet</th><th>Số vị trí</th></tr>
@@ -75,12 +77,17 @@ function render() {
       <tr><th>Tổng</th><th>${fmt(need.pallets)}</th><th>${fmt(need.positions)}</th></tr>
     </table>
     <p>Cube utilization: <strong>${fmt(need.utilization * 100, 1)}%</strong>. Nếu dùng kệ: <strong>${fmt(need.withRacks)}</strong> vị trí.</p>`;
-  } catch (e) { $("error").textContent = e.message; }
+  }
 
-  $("areaError").textContent = $("areaResult").innerHTML = "";
-  try {
+  $("areaResult").innerHTML = "";
+  $("areaError").textContent = checkInputs([$("levels"), ...$("area").querySelectorAll("input")], "", whole);
+  if (!$("areaError").textContent) {
     const v = Object.fromEntries([...$("area").querySelectorAll("input")].map((i) => [i.name, parseNumber(i.value)]));
     const cap = rowCapacity({ ...v, length: v.length * 100, levels });
+    if (!cap.perRow) {
+      $("areaError").textContent = `Không xếp được pallet nào: cạnh pallet cộng khe hở (${fmt(v.side + v.gap, 2)} cm) dài hơn mỗi dãy (${fmt(v.length * 100, 2)} cm).`;
+      return;
+    }
     const compare = !need ? "" : need.positions <= cap.positions
       ? `Đủ chỗ cho phần 1, còn dư ${fmt(cap.positions - need.positions)} vị trí.`
       : `Không đủ cho phần 1, thiếu ${fmt(need.positions - cap.positions)} vị trí.`;
@@ -89,7 +96,7 @@ function render() {
       <tr><td>Tổng số vị trí</td><td>${fmt(cap.positions)}</td></tr>
       <tr><td>Số pallet chứa được (${fmt(levels)} tầng)</td><td>${fmt(cap.pallets)}</td></tr>
     </table><p>${compare}</p>`;
-  } catch (e) { $("areaError").textContent = e.message; }
+  }
 }
 
 $("add").onclick = () => { addRow([1000, 30]); render(); };

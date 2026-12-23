@@ -8,6 +8,8 @@ nav{margin-bottom:16px}
 .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
 .fields input{display:block;width:100%;box-sizing:border-box;padding:4px}
 #error,.error{color:#b00020}
+#input th,#input td{text-align:left}
+input[aria-invalid=true]{border:2px solid #b00020;background:#fdecee}
 .wrap{overflow-x:auto}
 .plan{display:block;width:100%;height:auto}
 @media (max-width:560px){
@@ -17,4 +19,9 @@ nav{margin-bottom:16px}
   #input td{display:block;border:0;padding:0;text-align:left}
   #input td[data-label]::before{content:attr(data-label);display:block;font-size:13px}
   #input td:last-child{align-self:end}
+}
+@media print{
+  nav,button{display:none}
+  .load{break-inside:avoid}
+  h2,h3,h4{break-after:avoid}
 }
