@@ -71,9 +71,14 @@ function render() {
   try { t = totals(items); } catch (e) { $("error").textContent = e.message; $("result").innerHTML = ""; return; }
   $("error").textContent = "";
   const single = items.length === 1;
+  const plans = [];
   const rows = CONTAINERS.map((c) => {
     if (single) {
       const f = fitOneType(items[0], c, $("upright").checked);
+      if (f.count && f.limit === "không gian") {
+        const text = f.blocks.map((b) => `${b.grid.join(" × ")} kiện, mỗi kiện đặt ${b.turn.map((v) => fmt(v)).join(" × ")} cm`);
+        plans.push(`<li>${c.name}: ${f.split ? `chia theo ${f.split} container thành hai khối: ` : ""}${text.join("; ")}</li>`);
+      }
       const need = f.count ? fmt(Math.ceil(t.qty / f.count), 0) : "Không xếp được";
       return `<tr><td>${c.name}</td><td>${fmt(f.count, 0)} (giới hạn: ${f.limit})</td><td>${need}</td></tr>`;
     }
@@ -100,7 +105,8 @@ function render() {
       <tr><th>Loại</th>${single ? "<th>Số kiện mỗi container</th><th>Số container cần</th>" : "<th>Tỷ lệ so với một container</th>"}</tr>
       ${rows}
     </table></div>
-    <p>${single ? "Ước tính xếp thẳng hàng, cùng một hướng. Thực tế còn tùy pallet, khe hở và độ chịu nén." : "Nhiều loại kiện: chỉ so sánh tổng thể tích và khối lượng, không phải phương án xếp."}</p>`;
+    ${plans.length ? `<h3>Cách xếp (dài × rộng × cao)</h3><ul>${plans.join("")}</ul>` : ""}
+    <p>${single ? "Ước tính lý thuyết với tối đa hai khối kiện. Chưa tính pallet, khe hở, độ chịu nén và kích thước cửa container." : "Nhiều loại kiện: chỉ so sánh tổng thể tích và khối lượng, không phải phương án xếp."}</p>`;
 }
 
 $("add").onclick = () => { addRow([40, 30, 30, 10, 10]); render(); };

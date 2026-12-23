@@ -31,16 +31,52 @@ function totals(items) {
   };
 }
 
-// Xếp thẳng hàng một loại kiện, mọi kiện cùng một hướng.
+// Cộng sai số nhỏ để 28000 / 0,07 ra đúng 400000.
+const floorDiv = (a, b) => Math.floor(a / b + 1e-9);
+
+// Một khối: mọi kiện cùng hướng, xếp thẳng hàng.
+function bestBlock([L, W, H], turns) {
+  let best = { count: 0 };
+  for (const turn of turns) {
+    const grid = [floorDiv(L, turn[0]), floorDiv(W, turn[1]), floorDiv(H, turn[2])];
+    const count = grid[0] * grid[1] * grid[2];
+    if (count > best.count) best = { count, turn, grid };
+  }
+  return best;
+}
+
+// Một loại kiện: thử một khối, rồi thử chia sàn theo chiều dài hoặc chiều rộng thành hai khối khác hướng.
 function fitOneType(item, container, upright) {
   const { l, w, h } = item;
   const turns = upright
     ? [[l, w, h], [w, l, h]]
     : [[l, w, h], [l, h, w], [w, l, h], [w, h, l], [h, l, w], [h, w, l]];
-  const [L, W, H] = container.size;
-  const bySpace = Math.max(...turns.map(([a, b, c]) => Math.floor(L / a) * Math.floor(W / b) * Math.floor(H / c)));
-  const byWeight = Math.floor(container.maxKg / item.kg);
-  return { count: Math.min(bySpace, byWeight), limit: byWeight < bySpace ? "tải trọng" : "không gian" };
+  const single = bestBlock(container.size, turns);
+  let bySpace = single.count, blocks = single.count ? [single] : [];
+  for (const axis of [0, 1]) {
+    for (const turn of turns) {
+      const max = floorDiv(container.size[axis], turn[axis]);
+      if (max > 2000) continue; // kiện quá nhỏ: chia khối gần như không có lợi mà lại chậm
+      for (let n = 1; n <= max; n++) {
+        const first = [...container.size], rest = [...container.size];
+        first[axis] = n * turn[axis];
+        rest[axis] = container.size[axis] - first[axis];
+        const x = bestBlock(first, [turn]), y = bestBlock(rest, turns);
+        if (x.count && y.count && x.count + y.count > bySpace) {
+          bySpace = x.count + y.count;
+          blocks = [x, y];
+          blocks.axis = axis;
+        }
+      }
+    }
+  }
+  const byWeight = floorDiv(container.maxKg, item.kg);
+  return {
+    count: Math.min(bySpace, byWeight),
+    limit: byWeight < bySpace ? "tải trọng" : "không gian",
+    blocks: [...blocks],
+    split: blocks.length < 2 ? null : blocks.axis === 0 ? "chiều dài" : "chiều rộng",
+  };
 }
 
 if (typeof module !== "undefined") module.exports = { CONTAINERS, parseNumber, totals, fitOneType };
