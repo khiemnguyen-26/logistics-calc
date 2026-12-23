@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert");
-const { CONTAINERS, parseNumber, totals, fitOneType, palletPositions, rowCapacity } = require("../calc.js");
+const { CONTAINERS, parseNumber, totals, fitOneType, palletPositions, rowCapacity, fieldProblem } = require("../calc.js");
 
 const box = { l: 60, w: 40, h: 40, kg: 15, qty: 100 };
 
@@ -84,4 +84,14 @@ test("pallet: từ chối dữ liệu không hợp lệ", () => {
   for (const s of [{ cartons: 0, perPallet: 30 }, { cartons: 10.5, perPallet: 30 }, { cartons: NaN, perPallet: 30 }]) assert.throws(() => palletPositions([s], 3));
   assert.throws(() => rowCapacity({ length: 1000, side: 100, gap: NaN, rows: 1, levels: 1 }));
   assert.throws(() => rowCapacity({ length: 1000, side: 100, gap: 5, rows: 1.5, levels: 1 }));
+});
+
+test("fieldProblem nêu đúng lý do ô nhập sai", () => {
+  for (const ok of ["60", "60,5", " 60.5 "]) assert.strictEqual(fieldProblem(ok), "");
+  assert.strictEqual(fieldProblem("0", { zero: true }), "");
+  assert.match(fieldProblem(""), /chưa nhập/);
+  assert.match(fieldProblem("0"), /lớn hơn 0/);
+  for (const s of ["13.000", "1,500", "1.500.000"]) assert.match(fieldProblem(s), /hàng nghìn/);
+  for (const s of ["abc", "-5", "9".repeat(400)]) assert.match(fieldProblem(s), /không phải số/);
+  assert.match(fieldProblem("2,5", { integer: true }), /số nguyên/);
 });
