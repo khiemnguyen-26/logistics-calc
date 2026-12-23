@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert");
-const { CONTAINERS, totals, fitOneType } = require("../calc.js");
+const { CONTAINERS, parseNumber, totals, fitOneType } = require("../calc.js");
 
 const box = { l: 60, w: 40, h: 40, kg: 15, qty: 100 };
 
@@ -28,4 +28,12 @@ test("kiện lớn hơn container", () => {
 test("từ chối số không hợp lệ", () => {
   assert.throws(() => totals([{ ...box, l: 0 }]));
   assert.throws(() => totals([{ ...box, qty: 1.5 }]));
+});
+
+test("đọc số có dấu phẩy, từ chối kiểu hàng nghìn", () => {
+  assert.strictEqual(parseNumber("60,5"), 60.5);
+  assert.strictEqual(parseNumber("60.5"), 60.5);
+  assert.strictEqual(parseNumber("1500"), 1500);
+  assert.strictEqual(parseNumber("0,125"), 0.125);
+  for (const bad of ["1.500", "1,500", "1.500,5", "-5", "1e308", "", "abc"]) assert.ok(Number.isNaN(parseNumber(bad)), bad);
 });
