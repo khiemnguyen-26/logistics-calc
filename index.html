@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tính CBM, chargeable weight và xếp container</title>
+<style>
+  body{font-family:system-ui,sans-serif;max-width:760px;margin:0 auto;padding:16px;color:#1a1a1a}
+  table{border-collapse:collapse;width:100%;margin:8px 0}
+  th,td{border:1px solid #ccc;padding:6px;text-align:right}
+  th:first-child,td:first-child{text-align:left}
+  input[type=number]{width:100%;box-sizing:border-box;padding:4px}
+  button{padding:8px 12px;margin-right:8px;cursor:pointer}
+  #error{color:#b00020}
+  .wrap{overflow-x:auto}
+</style>
+</head>
+<body>
+<h1>Tính CBM, chargeable weight và xếp container</h1>
+<p>Nhập kích thước (cm), khối lượng mỗi kiện (kg) và số kiện.</p>
+<div class="wrap"><table>
+  <thead><tr><th>Dài</th><th>Rộng</th><th>Cao</th><th>Kg/kiện</th><th>Số kiện</th><th></th></tr></thead>
+  <tbody id="rows"></tbody>
+</table></div>
+<button id="add" type="button">Thêm loại kiện</button>
+<label><input id="upright" type="checkbox"> Không được lật kiện (this side up)</label>
+<p id="error" role="alert"></p>
+<div id="result" aria-live="polite"></div>
+<h2>Công thức</h2>
+<ul>
+  <li>CBM = Dài × Rộng × Cao (cm) × số kiện / 1.000.000</li>
+  <li>Air: lấy số lớn hơn giữa khối lượng thực và thể tích (cm³) / 6000</li>
+  <li>Express: tương tự, chia 5000</li>
+  <li>Sea LCL: lấy số lớn hơn giữa CBM và số tấn</li>
+</ul>
+<p>Hệ số và thông số container chỉ để tham khảo. Hãy xác nhận với hãng vận chuyển trước khi báo giá.</p>
+<script src="calc.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const fmt = (n, d = 2) => n.toLocaleString("vi-VN", { maximumFractionDigits: d });
+const fields = ["l", "w", "h", "kg", "qty"];
+const labels = ["Dài", "Rộng", "Cao", "Kg mỗi kiện", "Số kiện"];
+
+function addRow(values) {
+  const tr = document.createElement("tr");
+  fields.forEach((f, i) => {
+    const input = Object.assign(document.createElement("input"), { type: "number", min: "0", step: "any", name: f, value: values[i] });
+    input.setAttribute("aria-label", labels[i]);
+    tr.insertCell().append(input);
+  });
+  const del = Object.assign(document.createElement("button"), { type: "button", textContent: "Xóa" });
+  del.onclick = () => { if ($("rows").rows.length > 1) { tr.remove(); render(); } };
+  tr.insertCell().append(del);
+  $("rows").append(tr);
+}
+
+function render() {
+  const items = [...$("rows").rows].map((tr) =>
+    Object.fromEntries(fields.map((f) => [f, Number(tr.querySelector(`[name=${f}]`).value)])));
+  let t;
+  try { t = totals(items); } catch (e) { $("error").textContent = e.message; $("result").innerHTML = ""; return; }
+  $("error").textContent = "";
+  const single = items.length === 1;
+  const rows = CONTAINERS.map((c) => {
+    if (single) {
+      const f = fitOneType(items[0], c, $("upright").checked);
+      const need = f.count ? fmt(Math.ceil(t.qty / f.count), 0) : "Không xếp được";
+      return `<tr><td>${c.name}</td><td>${fmt(f.count, 0)} (giới hạn: ${f.limit})</td><td>${need}</td></tr>`;
+    }
+    const vol = (c.size[0] * c.size[1] * c.size[2]) / 1e6;
+    return `<tr><td>${c.name}</td><td>${fmt((t.cbm / vol) * 100, 1)}% thể tích, ${fmt((t.kg / c.maxKg) * 100, 1)}% tải trọng</td></tr>`;
+  }).join("");
+  $("result").innerHTML = `
+    <h2>Kết quả</h2>
+    <table>
+      <tr><td>Tổng số kiện</td><td>${fmt(t.qty, 0)}</td></tr>
+      <tr><td>Tổng thể tích</td><td>${fmt(t.cbm, 3)} CBM</td></tr>
+      <tr><td>Tổng khối lượng</td><td>${fmt(t.kg)} kg</td></tr>
+      <tr><td>Chargeable weight, air</td><td>${fmt(t.air)} kg</td></tr>
+      <tr><td>Chargeable weight, express</td><td>${fmt(t.express)} kg</td></tr>
+      <tr><td>Sea LCL (revenue ton)</td><td>${fmt(t.lcl, 3)} RT</td></tr>
+    </table>
+    <h2>Container</h2>
+    <div class="wrap"><table>
+      <tr><th>Loại</th>${single ? "<th>Số kiện mỗi container</th><th>Số container cần</th>" : "<th>Tỷ lệ so với một container</th>"}</tr>
+      ${rows}
+    </table></div>
+    <p>${single ? "Ước tính xếp thẳng hàng, cùng một hướng. Thực tế còn tùy pallet, khe hở và độ chịu nén." : "Nhiều loại kiện: chỉ so sánh tổng thể tích và khối lượng, không phải phương án xếp."}</p>`;
+}
+
+$("add").onclick = () => { addRow([40, 30, 30, 10, 10]); render(); };
+document.addEventListener("input", render);
+addRow([60, 40, 40, 15, 100]);
+render();
+</script>
+</body>
+</html>
