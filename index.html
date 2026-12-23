@@ -13,12 +13,20 @@
   button{padding:8px 12px;margin-right:8px;cursor:pointer}
   #error{color:#b00020}
   .wrap{overflow-x:auto}
+  @media (max-width:560px){
+    #input,#input tbody{display:block}
+    #input thead{display:none}
+    #input tr{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;border:1px solid #ccc;padding:8px;margin-bottom:8px}
+    #input td{display:block;border:0;padding:0;text-align:left}
+    #input td[data-label]::before{content:attr(data-label);display:block;font-size:13px}
+    #input td:last-child{align-self:end}
+  }
 </style>
 </head>
 <body>
 <h1>Tính CBM, chargeable weight và xếp container</h1>
 <p>Nhập kích thước (cm), khối lượng mỗi kiện (kg) và số kiện.</p>
-<div class="wrap"><table>
+<div class="wrap"><table id="input">
   <thead><tr><th>Dài</th><th>Rộng</th><th>Cao</th><th>Kg/kiện</th><th>Số kiện</th><th></th></tr></thead>
   <tbody id="rows"></tbody>
 </table></div>
@@ -46,7 +54,9 @@ function addRow(values) {
   fields.forEach((f, i) => {
     const input = Object.assign(document.createElement("input"), { type: "number", min: "0", step: "any", name: f, value: values[i] });
     input.setAttribute("aria-label", labels[i]);
-    tr.insertCell().append(input);
+    const td = tr.insertCell();
+    td.dataset.label = labels[i];
+    td.append(input);
   });
   const del = Object.assign(document.createElement("button"), { type: "button", textContent: "Xóa" });
   del.onclick = () => { if ($("rows").rows.length > 1) { tr.remove(); render(); } };
