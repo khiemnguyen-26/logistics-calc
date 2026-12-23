@@ -175,4 +175,37 @@ function fitOneType(item, container, upright) {
   };
 }
 
-if (typeof module !== "undefined") module.exports = { CONTAINERS, parseNumber, totals, fitOneType };
+const ceilDiv = (a, b) => Math.ceil(a / b - 1e-9);
+
+function requirePositive(values, integers) {
+  if (![...values, ...integers].every((v) => Number.isFinite(v) && v > 0) || !integers.every(Number.isInteger)) {
+    throw new Error("Mọi ô phải là số lớn hơn 0; số thùng, số tầng và số dãy phải là số nguyên. Không gõ dấu phân cách hàng nghìn.");
+  }
+}
+
+// Số vị trí pallet cần khi xếp chồng `levels` tầng. Mỗi SKU: { cartons, perPallet }.
+function palletPositions(skus, levels) {
+  requirePositive([], [levels, ...skus.flatMap((s) => [s.cartons, s.perPallet])]);
+  const rows = skus.map((s) => {
+    const pallets = ceilDiv(s.cartons, s.perPallet);
+    return { pallets, positions: ceilDiv(pallets, levels) };
+  });
+  const pallets = rows.reduce((n, r) => n + r.pallets, 0);
+  const positions = rows.reduce((n, r) => n + r.positions, 0);
+  return {
+    rows, pallets, positions,
+    utilization: pallets / (positions * levels),
+    // Có kệ: mỗi pallet lấy ra độc lập, nên các SKU dùng chung được một vị trí.
+    withRacks: ceilDiv(pallets, levels),
+  };
+}
+
+// Sức chứa của các dãy pallet dọc theo tường hoặc lối đi. Kích thước: cm.
+function rowCapacity({ length, side, gap, rows, levels }) {
+  if (gap !== 0) requirePositive([gap], []);
+  requirePositive([length, side], [rows, levels]);
+  const perRow = floorDiv(length, side + gap);
+  return { perRow, positions: perRow * rows, pallets: perRow * rows * levels };
+}
+
+if (typeof module !== "undefined") module.exports = { CONTAINERS, parseNumber, totals, fitOneType, palletPositions, rowCapacity };

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tính số vị trí pallet trong kho</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav><a href="index.html">Cước và container</a> | <strong>Vị trí pallet trong kho</strong></nav>
+<h1>Tính số vị trí pallet trong kho</h1>
+<p>Số lẻ dùng dấu phẩy hoặc chấm; không gõ dấu phân cách hàng nghìn (gõ 13000, không gõ 13.000).</p>
+
+<h2>1. Cần bao nhiêu vị trí?</h2>
+<p>Mỗi dòng là một mã hàng (SKU). Nếu đã biết số pallet, nhập số pallet vào ô "Số thùng" và để "Thùng/pallet" là 1.</p>
+<p><label>Số tầng xếp chồng <input id="levels" inputmode="numeric" size="4" value="3"></label></p>
+<div class="wrap"><table id="input">
+  <thead><tr><th>Mã hàng</th><th>Số thùng</th><th>Thùng/pallet</th><th></th></tr></thead>
+  <tbody id="rows"></tbody>
+</table></div>
+<button id="add" type="button">Thêm SKU</button>
+<p id="error" class="error" role="alert"></p>
+<div id="result" aria-live="polite"></div>
+
+<h2>2. Khu vực kho chứa được bao nhiêu?</h2>
+<div id="area" class="fields">
+  <label>Chiều dài mỗi dãy (m) <input name="length" inputmode="decimal" value="36"></label>
+  <label>Cạnh pallet dọc theo dãy (cm) <input name="side" inputmode="decimal" value="100"></label>
+  <label>Khe hở giữa hai pallet (cm) <input name="gap" inputmode="decimal" value="5"></label>
+  <label>Số dãy <input name="rows" inputmode="numeric" value="2"></label>
+</div>
+<p id="areaError" class="error" role="alert"></p>
+<div id="areaResult" aria-live="polite"></div>
+
+<h2>Công thức</h2>
+<ul>
+  <li>Số pallet của mỗi SKU = số thùng / số thùng mỗi pallet, làm tròn lên</li>
+  <li>Số vị trí của mỗi SKU = số pallet / số tầng, làm tròn lên. Mỗi vị trí chỉ chứa một SKU để lấy hàng nào cũng không phải dời hàng khác (100% accessibility)</li>
+  <li>Cube utilization = số pallet thực tế / (số vị trí × số tầng)</li>
+  <li>Khi có kệ: tổng số pallet / số tầng, làm tròn lên</li>
+  <li>Số vị trí mỗi dãy = chiều dài dãy / (cạnh pallet + khe hở), làm tròn xuống</li>
+</ul>
+<p>Theo Introduction to Materials Management, chương 12. Chưa tính lối đi, cột nhà, tải trọng sàn và chiều cao trần.</p>
+<script src="calc.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const fmt = (n, d = 0) => n.toLocaleString("vi-VN", { maximumFractionDigits: d });
+const fields = [["cartons", "Số thùng"], ["perPallet", "Thùng/pallet"]];
+
+function addRow(values) {
+  const tr = $("rows").insertRow();
+  tr.insertCell();
+  fields.forEach(([name, label], i) => {
+    const input = Object.assign(document.createElement("input"), { type: "text", inputMode: "numeric", name, value: values[i] });
+    input.setAttribute("aria-label", label);
+    const td = tr.insertCell();
+    td.dataset.label = label;
+    td.append(input);
+  });
+  const del = Object.assign(document.createElement("button"), { type: "button", textContent: "Xóa" });
+  del.onclick = () => { if ($("rows").rows.length > 1) { tr.remove(); render(); } };
+  tr.insertCell().append(del);
+}
+
+function render() {
+  const trs = [...$("rows").rows], levels = parseNumber($("levels").value);
+  trs.forEach((tr, i) => { tr.cells[0].textContent = `SKU ${i + 1}`; });
+  let need = null;
+  $("error").textContent = $("result").innerHTML = "";
+  try {
+    need = palletPositions(trs.map((tr) => Object.fromEntries(fields.map(([f]) => [f, parseNumber(tr.querySelector(`[name=${f}]`).value)]))), levels);
+    $("result").innerHTML = `<table>
+      <tr><th>Mã hàng</th><th>Số pallet</th><th>Số vị trí</th></tr>
+      ${need.rows.map((r, i) => `<tr><td>SKU ${i + 1}</td><td>${fmt(r.pallets)}</td><td>${fmt(r.positions)}</td></tr>`).join("")}
+      <tr><th>Tổng</th><th>${fmt(need.pallets)}</th><th>${fmt(need.positions)}</th></tr>
+    </table>
+    <p>Cube utilization: <strong>${fmt(need.utilization * 100, 1)}%</strong>. Nếu dùng kệ: <strong>${fmt(need.withRacks)}</strong> vị trí.</p>`;
+  } catch (e) { $("error").textContent = e.message; }
+
+  $("areaError").textContent = $("areaResult").innerHTML = "";
+  try {
+    const v = Object.fromEntries([...$("area").querySelectorAll("input")].map((i) => [i.name, parseNumber(i.value)]));
+    const cap = rowCapacity({ ...v, length: v.length * 100, levels });
+    const compare = !need ? "" : need.positions <= cap.positions
+      ? `Đủ chỗ cho phần 1, còn dư ${fmt(cap.positions - need.positions)} vị trí.`
+      : `Không đủ cho phần 1, thiếu ${fmt(need.positions - cap.positions)} vị trí.`;
+    $("areaResult").innerHTML = `<table>
+      <tr><td>Số vị trí mỗi dãy</td><td>${fmt(cap.perRow)}</td></tr>
+      <tr><td>Tổng số vị trí</td><td>${fmt(cap.positions)}</td></tr>
+      <tr><td>Số pallet chứa được (${fmt(levels)} tầng)</td><td>${fmt(cap.pallets)}</td></tr>
+    </table><p>${compare}</p>`;
+  } catch (e) { $("areaError").textContent = e.message; }
+}
+
+$("add").onclick = () => { addRow([1000, 30]); render(); };
+document.addEventListener("input", render);
+addRow([13000, 30]);
+render();
+</script>
+</body>
+</html>
