@@ -6,11 +6,18 @@ const CONTAINERS = [
   { name: "40' HC", size: [1203, 235, 269], maxKg: 26500 },
 ];
 
+// Nhận cả "60,5" và "60.5". Trả về NaN nếu chuỗi lạ hoặc dễ hiểu nhầm là hàng nghìn ("1.500").
+function parseNumber(text) {
+  const s = String(text).trim();
+  if (!/^\d+([.,]\d+)?$/.test(s) || /^[1-9]\d{0,2}[.,]\d{3}$/.test(s)) return NaN;
+  return Number(s.replace(",", "."));
+}
+
 function totals(items) {
   let cbm = 0, kg = 0, qty = 0;
   for (const it of items) {
     if (![it.l, it.w, it.h, it.kg, it.qty].every((v) => Number.isFinite(v) && v > 0) || !Number.isInteger(it.qty)) {
-      throw new Error("Mọi ô phải là số lớn hơn 0, số kiện phải là số nguyên.");
+      throw new Error("Mọi ô phải là số lớn hơn 0, số kiện phải là số nguyên. Không gõ dấu phân cách hàng nghìn.");
     }
     cbm += (it.l * it.w * it.h * it.qty) / 1e6;
     kg += it.kg * it.qty;
@@ -36,4 +43,4 @@ function fitOneType(item, container, upright) {
   return { count: Math.min(bySpace, byWeight), limit: byWeight < bySpace ? "tải trọng" : "không gian" };
 }
 
-if (typeof module !== "undefined") module.exports = { CONTAINERS, totals, fitOneType };
+if (typeof module !== "undefined") module.exports = { CONTAINERS, parseNumber, totals, fitOneType };

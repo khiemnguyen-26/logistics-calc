@@ -9,7 +9,7 @@
   table{border-collapse:collapse;width:100%;margin:8px 0}
   th,td{border:1px solid #ccc;padding:6px;text-align:right}
   th:first-child,td:first-child{text-align:left}
-  input[type=number]{width:100%;box-sizing:border-box;padding:4px}
+  #rows input{width:100%;box-sizing:border-box;padding:4px}
   button{padding:8px 12px;margin-right:8px;cursor:pointer}
   #error{color:#b00020}
   .wrap{overflow-x:auto}
@@ -25,7 +25,7 @@
 </head>
 <body>
 <h1>Tính CBM, chargeable weight và xếp container</h1>
-<p>Nhập kích thước (cm), khối lượng mỗi kiện (kg) và số kiện.</p>
+<p>Nhập kích thước (cm), khối lượng mỗi kiện (kg) và số kiện. Số lẻ dùng dấu phẩy hoặc chấm; không gõ dấu phân cách hàng nghìn (gõ 1500, không gõ 1.500).</p>
 <div class="wrap"><table id="input">
   <thead><tr><th>Dài</th><th>Rộng</th><th>Cao</th><th>Kg/kiện</th><th>Số kiện</th><th></th></tr></thead>
   <tbody id="rows"></tbody>
@@ -52,7 +52,7 @@ const labels = ["Dài", "Rộng", "Cao", "Kg mỗi kiện", "Số kiện"];
 function addRow(values) {
   const tr = document.createElement("tr");
   fields.forEach((f, i) => {
-    const input = Object.assign(document.createElement("input"), { type: "number", min: "0", step: "any", name: f, value: values[i] });
+    const input = Object.assign(document.createElement("input"), { type: "text", inputMode: "decimal", name: f, value: values[i] });
     input.setAttribute("aria-label", labels[i]);
     const td = tr.insertCell();
     td.dataset.label = labels[i];
@@ -66,7 +66,7 @@ function addRow(values) {
 
 function render() {
   const items = [...$("rows").rows].map((tr) =>
-    Object.fromEntries(fields.map((f) => [f, Number(tr.querySelector(`[name=${f}]`).value)])));
+    Object.fromEntries(fields.map((f) => [f, parseNumber(tr.querySelector(`[name=${f}]`).value)])));
   let t;
   try { t = totals(items); } catch (e) { $("error").textContent = e.message; $("result").innerHTML = ""; return; }
   $("error").textContent = "";
@@ -80,6 +80,11 @@ function render() {
     const vol = (c.size[0] * c.size[1] * c.size[2]) / 1e6;
     return `<tr><td>${c.name}</td><td>${fmt((t.cbm / vol) * 100, 1)}% thể tích, ${fmt((t.kg / c.maxKg) * 100, 1)}% tải trọng</td></tr>`;
   }).join("");
+  const warnings = single ? [] : items.flatMap((it, i) => {
+    const bad = CONTAINERS.filter((c) => !fitOneType(it, c, $("upright").checked).count).map((c) => c.name);
+    return bad.length ? [`Loại kiện ${i + 1} không xếp được vào ${bad.join(", ")} (quá kích thước hoặc tải trọng).`] : [];
+  });
+  $("error").textContent = warnings.join(" ");
   $("result").innerHTML = `
     <h2>Kết quả</h2>
     <table>
