@@ -1,0 +1,31 @@
+const test = require("node:test");
+const assert = require("node:assert");
+const { CONTAINERS, totals, fitOneType } = require("../calc.js");
+
+const box = { l: 60, w: 40, h: 40, kg: 15, qty: 100 };
+
+test("CBM và chargeable weight", () => {
+  const t = totals([box]);
+  assert.strictEqual(t.cbm, 9.6);
+  assert.strictEqual(t.air, 1600);
+  assert.strictEqual(t.express, 1920);
+  assert.strictEqual(t.lcl, 9.6);
+});
+
+test("xếp 20 feet theo hướng tốt nhất", () => {
+  // 40 x 60 x 40: 14 x 3 x 5 = 210; 60 x 40 x 40: 9 x 5 x 5 = 225
+  assert.deepStrictEqual(fitOneType(box, CONTAINERS[0], true), { count: 225, limit: "không gian" });
+});
+
+test("hàng nặng bị giới hạn bởi tải trọng", () => {
+  assert.deepStrictEqual(fitOneType({ ...box, kg: 1000 }, CONTAINERS[0], false), { count: 28, limit: "tải trọng" });
+});
+
+test("kiện lớn hơn container", () => {
+  assert.strictEqual(fitOneType({ ...box, l: 2000, w: 2000 }, CONTAINERS[0], false).count, 0);
+});
+
+test("từ chối số không hợp lệ", () => {
+  assert.throws(() => totals([{ ...box, l: 0 }]));
+  assert.throws(() => totals([{ ...box, qty: 1.5 }]));
+});
