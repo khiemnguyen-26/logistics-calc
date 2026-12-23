@@ -13,12 +13,17 @@ test("CBM và chargeable weight", () => {
 });
 
 test("xếp 20 feet theo hướng tốt nhất", () => {
-  // 40 x 60 x 40: 14 x 3 x 5 = 210; 60 x 40 x 40: 9 x 5 x 5 = 225
-  assert.deepStrictEqual(fitOneType(box, CONTAINERS[0], true), { count: 225, limit: "không gian" });
+  // Một khối: 60 x 40 x 40 ra 9 x 5 x 5 = 225.
+  // Hai khối theo chiều rộng: 40 + 3 x 60 = 220 <= 235 cm, được 9 x 1 x 5 + 14 x 3 x 5 = 255.
+  const f = fitOneType(box, CONTAINERS[0], true);
+  assert.strictEqual(f.count, 255);
+  assert.strictEqual(f.split, "chiều rộng");
 });
 
 test("hàng nặng bị giới hạn bởi tải trọng", () => {
-  assert.deepStrictEqual(fitOneType({ ...box, kg: 1000 }, CONTAINERS[0], false), { count: 28, limit: "tải trọng" });
+  const f = fitOneType({ ...box, kg: 1000 }, CONTAINERS[0], false);
+  assert.strictEqual(f.count, 28);
+  assert.strictEqual(f.limit, "tải trọng");
 });
 
 test("kiện lớn hơn container", () => {
