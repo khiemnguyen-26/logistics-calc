@@ -13,6 +13,7 @@
   button{padding:8px 12px;margin-right:8px;cursor:pointer}
   #error{color:#b00020}
   .wrap{overflow-x:auto}
+  .plan{display:block;width:100%;height:auto}
   @media (max-width:560px){
     #input,#input tbody{display:block}
     #input thead{display:none}
@@ -64,6 +65,23 @@ function addRow(values) {
   $("rows").append(tr);
 }
 
+// Sơ đồ sàn container nhìn từ trên xuống. Mọi giá trị đều là số do calc.js tính.
+function floorPlan(c, blocks) {
+  const cells = blocks.reduce((n, b) => n + b.grid[0] * b.grid[1], 0) <= 1500;
+  const shapes = blocks.map((b, i) => {
+    const [a, d] = b.turn, w = a * b.grid[0], h = d * b.grid[1];
+    let lines = "";
+    if (cells) {
+      for (let k = 1; k < b.grid[0]; k++) lines += `M${b.x + k * a} ${b.y}v${h}`;
+      for (let k = 1; k < b.grid[1]; k++) lines += `M${b.x} ${b.y + k * d}h${w}`;
+    }
+    return `<rect x="${b.x}" y="${b.y}" width="${w}" height="${h}" fill="hsl(${(i * 67 + 205) % 360} 65% 82%)" stroke="#333" stroke-width="2"/>
+      <path d="${lines}" stroke="#777" stroke-width="1" fill="none"/>
+      <text x="${b.x + w / 2}" y="${b.y + h / 2}" font-size="${Math.min(40, w, h)}" text-anchor="middle" dominant-baseline="central" stroke="#fff" stroke-width="6" paint-order="stroke">${i + 1}</text>`;
+  });
+  return `<svg class="plan" viewBox="-2 -2 ${c.size[0] + 4} ${c.size[1] + 4}" role="img" aria-label="Sơ đồ sàn ${c.name}"><rect width="${c.size[0]}" height="${c.size[1]}" fill="#f5f5f5" stroke="#333" stroke-width="3"/>${shapes.join("")}</svg>`;
+}
+
 function render() {
   const items = [...$("rows").rows].map((tr) =>
     Object.fromEntries(fields.map((f) => [f, parseNumber(tr.querySelector(`[name=${f}]`).value)])));
@@ -76,8 +94,8 @@ function render() {
     if (single) {
       const f = fitOneType(items[0], c, $("upright").checked);
       if (f.count && f.limit === "không gian") {
-        const text = f.blocks.map((b) => `${b.grid.join(" × ")} kiện, mỗi kiện đặt ${b.turn.map((v) => fmt(v)).join(" × ")} cm`);
-        plans.push(`<li>${c.name}: ${f.split ? `chia theo ${f.split} container thành hai khối: ` : ""}${text.join("; ")}</li>`);
+        const text = f.blocks.map((b) => `<li>${b.grid.join(" × ")} kiện, mỗi kiện đặt ${b.turn.map((v) => fmt(v)).join(" × ")} cm</li>`);
+        plans.push(`<h4>${c.name}</h4>${floorPlan(c, f.blocks)}<ol>${text.join("")}</ol>`);
       }
       const need = f.count ? fmt(Math.ceil(t.qty / f.count), 0) : "Không xếp được";
       return `<tr><td>${c.name}</td><td>${fmt(f.count, 0)} (giới hạn: ${f.limit})</td><td>${need}</td></tr>`;
@@ -105,8 +123,8 @@ function render() {
       <tr><th>Loại</th>${single ? "<th>Số kiện mỗi container</th><th>Số container cần</th>" : "<th>Tỷ lệ so với một container</th>"}</tr>
       ${rows}
     </table></div>
-    ${plans.length ? `<h3>Cách xếp (dài × rộng × cao)</h3><ul>${plans.join("")}</ul>` : ""}
-    <p>${single ? "Ước tính lý thuyết với tối đa hai khối kiện. Chưa tính pallet, khe hở, độ chịu nén và kích thước cửa container." : "Nhiều loại kiện: chỉ so sánh tổng thể tích và khối lượng, không phải phương án xếp."}</p>`;
+    ${plans.length ? `<h3>Cách xếp (dài × rộng × cao)</h3><p>Sơ đồ nhìn từ trên xuống, số trong hình là số thứ tự khối.</p>${plans.join("")}` : ""}
+    <p>${single ? "Ước tính lý thuyết bằng cách chia sàn thành các khối, chưa chắc là tối ưu. Chưa tính pallet, khe hở, độ chịu nén và kích thước cửa container." : "Nhiều loại kiện: chỉ so sánh tổng thể tích và khối lượng, không phải phương án xếp."}</p>`;
 }
 
 $("add").onclick = () => { addRow([40, 30, 30, 10, 10]); render(); };
