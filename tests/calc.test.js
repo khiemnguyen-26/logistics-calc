@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert");
-const { CONTAINERS, parseNumber, totals, fitOneType } = require("../calc.js");
+const { CONTAINERS, parseNumber, totals, fitOneType, palletPositions, rowCapacity } = require("../calc.js");
 
 const box = { l: 60, w: 40, h: 40, kg: 15, qty: 100 };
 
@@ -55,4 +55,33 @@ test("các khối nằm trong container và không chồng nhau", () => {
 test("ví dụ trong sách Supply Chain Analytics, mục 9.2.1", () => {
   assert.strictEqual(totals([{ l: 175, w: 120, h: 150, kg: 335, qty: 1 }]).air, 525);
   assert.strictEqual(totals([{ l: 100, w: 80, h: 50, kg: 500, qty: 1 }]).lcl, 0.5);
+});
+
+// Đáp án in trong Introduction to Materials Management, chương 12.
+test("số vị trí pallet: ví dụ trang 303 và bài 12.1", () => {
+  const a = palletPositions([{ cartons: 13000, perPallet: 30 }], 3);
+  assert.deepStrictEqual([a.pallets, a.positions], [434, 145]);
+  assert.strictEqual(palletPositions([{ cartons: 5000, perPallet: 30 }], 3).positions, 56);
+});
+
+test("nhiều SKU, cube utilization và kệ: ví dụ trang 304 và bài 12.5", () => {
+  const run = (pallets) => palletPositions(pallets.map((n) => ({ cartons: n, perPallet: 1 })), 3);
+  const a = run([4, 6, 14, 8, 5]);
+  assert.deepStrictEqual(a.rows.map((r) => r.positions), [2, 2, 5, 3, 2]);
+  assert.deepStrictEqual([a.pallets, a.positions, Math.round(a.utilization * 100)], [37, 14, 88]);
+  const b = run([13, 4, 10, 13, 14]);
+  assert.deepStrictEqual([b.positions, Math.round(b.utilization * 100), b.withRacks], [21, 86, 18]);
+});
+
+test("sức chứa dãy pallet: ví dụ trang 303 và bài 12.3", () => {
+  const run = (feet) => rowCapacity({ length: feet * 12 * 2.54, side: 40 * 2.54, gap: 2 * 2.54, rows: 2, levels: 3 });
+  assert.deepStrictEqual(run(120), { perRow: 34, positions: 68, pallets: 204 });
+  assert.strictEqual(run(200).pallets, 342);
+  assert.strictEqual(rowCapacity({ length: 1000, side: 100, gap: 0, rows: 1, levels: 1 }).pallets, 10);
+});
+
+test("pallet: từ chối dữ liệu không hợp lệ", () => {
+  for (const s of [{ cartons: 0, perPallet: 30 }, { cartons: 10.5, perPallet: 30 }, { cartons: NaN, perPallet: 30 }]) assert.throws(() => palletPositions([s], 3));
+  assert.throws(() => rowCapacity({ length: 1000, side: 100, gap: NaN, rows: 1, levels: 1 }));
+  assert.throws(() => rowCapacity({ length: 1000, side: 100, gap: 5, rows: 1.5, levels: 1 }));
 });
