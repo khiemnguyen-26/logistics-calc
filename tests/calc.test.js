@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert");
-const { CONTAINERS, parseNumber, totals, fitOneType, palletPositions, rowCapacity, fobToCif, fieldProblem } = require("../calc.js");
+const { CONTAINERS, parseNumber, totals, fitOneType, canLoad, palletPositions, rowCapacity, fobToCif, fieldProblem } = require("../calc.js");
 
 const box = { l: 60, w: 40, h: 40, kg: 15, qty: 100 };
 
@@ -140,4 +140,20 @@ test("lãi trả chậm tính trên FOB", () => {
   assert.ok(Math.abs(r.fob + r.interest + r.freight + r.premium - r.cifDeferred) < 1e-9);
   assert.ok(fobToCif(de63).cifDeferred > r.cifDeferred);
   assert.strictEqual(fobToCif({ ...de63, months: 0, interestOn: "fob" }).cif, fobToCif({ ...de63, months: 0 }).cif);
+});
+
+test("được lật kiện không bao giờ xếp ít hơn không được lật", () => {
+  const sizes = [[86, 16, 47], [24.9, 110, 20.5], [41.3, 101.7, 60.7], [93, 71, 10], [94, 69, 9]];
+  for (const [l, w, h] of sizes) for (const c of CONTAINERS) {
+    const item = { l, w, h, kg: 1, qty: 1 };
+    assert.ok(fitOneType(item, c, false).count >= fitOneType(item, c, true).count, `${l}x${w}x${h} ${c.name}`);
+  }
+});
+
+test("canLoad khớp với fitOneType", () => {
+  for (const [l, w, h, kg] of [[60, 40, 40, 15], [2000, 40, 40, 15], [200, 100, 250, 15], [60, 40, 40, 27000], [235, 235, 239, 1]])
+    for (const c of CONTAINERS) for (const upright of [true, false]) {
+      const item = { l, w, h, kg, qty: 1 };
+      assert.strictEqual(canLoad(item, c, upright), fitOneType(item, c, upright).count > 0);
+    }
 });
