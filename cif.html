@@ -37,7 +37,7 @@
 <p><strong>Mức bảo hiểm:</strong> thông lệ là 110% giá CIF, cũng là mức tối thiểu của UCP 600 điều 28(f)(ii) khi L/C không quy định khác. Một số bài tập tính trên đúng giá CIF, khi đó nhập 100.</p>
 <p><strong>Trả chậm:</strong> trang này tính lãi đơn. Chọn giá CIF khi người mua trả chậm toàn bộ giá CIF; chọn giá FOB khi đề bài hoặc hợp đồng chỉ tính lãi trên tiền hàng.</p>
 <p>Kết quả chỉ để tham khảo, chưa gồm phụ phí của hãng tàu, thuế và chi phí tại cảng đến.</p>
-<script src="calc.js?v=5"></script>
+<script src="calc.js?v=6"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => n.toLocaleString("vi-VN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -58,6 +58,7 @@ function render() {
     return;
   }
   const notes = [];
+  if (v.insurance >= 5) notes.push(`Tỷ lệ phí bảo hiểm đang là ${v.insurance.toLocaleString("vi-VN")}%, cao bất thường. Hãy kiểm tra lại, ví dụ 0,5% thì nhập 0,5.`);
   if (v.cover < 100) notes.push(`Mức bảo hiểm đang là ${v.cover.toLocaleString("vi-VN")}% giá CIF, thấp hơn giá trị lô hàng. Nếu muốn nói 110% thì nhập 110.`);
   if (v.interest && !v.months) notes.push("Đã có lãi suất nhưng số tháng trả chậm là 0, nên chưa tính lãi.");
   if (!v.interest && v.months) notes.push("Đã có số tháng trả chậm nhưng lãi suất là 0, nên chưa tính lãi.");

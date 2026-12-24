@@ -159,15 +159,24 @@ function mergeBlocks(input) {
   return out;
 }
 
+const turnsOf = ({ l, w, h }, upright) => upright
+  ? [[l, w, h], [w, l, h]]
+  : [[l, w, h], [l, h, w], [w, l, h], [w, h, l], [h, l, w], [h, w, l]];
+
+// Container có chứa được ít nhất một kiện không (nhanh hơn nhiều so với tìm cách xếp).
+function canLoad(item, container, upright) {
+  return floorDiv(container.maxKg, item.kg) > 0 && bestBlock(container.size, turnsOf(item, upright)).count > 0;
+}
+
 // Một loại kiện: số kiện tối đa tìm được, giới hạn bởi không gian hoặc tải trọng, kèm vị trí từng khối trên sàn.
 function fitOneType(item, container, upright) {
   const { l, w, h } = item;
-  const turns = upright
-    ? [[l, w, h], [w, l, h]]
-    : [[l, w, h], [l, h, w], [w, l, h], [w, h, l], [h, l, w], [h, w, l]];
+  const turns = turnsOf(item, upright);
   let best = twoBlocks(container.size, turns);
   const many = manyBlocks(container.size, turns);
-  if (many && many.count > best.count) best = many;
+  // Sáu hướng cùng lúc quá lớn thì tính riêng từng mặt đáy, để lật được không bao giờ kém hơn không lật.
+  const plans = many || upright ? [many] : [[l, w, h], [l, h, w], [w, h, l]].map(([a, b, c]) => manyBlocks(container.size, [[a, b, c], [b, a, c]]));
+  for (const p of plans) if (p && p.count > best.count) best = p;
   const byWeight = floorDiv(container.maxKg, item.kg);
   return {
     count: Math.min(best.count, byWeight),
@@ -259,4 +268,4 @@ function removeRow(tr) {
   next.querySelector("button").focus();
 }
 
-if (typeof module !== "undefined") module.exports = { CONTAINERS, parseNumber, totals, fitOneType, palletPositions, rowCapacity, fobToCif, fieldProblem };
+if (typeof module !== "undefined") module.exports = { CONTAINERS, parseNumber, totals, fitOneType, canLoad, palletPositions, rowCapacity, fobToCif, fieldProblem };

@@ -26,7 +26,7 @@
   <li>Sea LCL: lấy số lớn hơn giữa CBM và số tấn</li>
 </ul>
 <p>Hệ số và thông số container chỉ để tham khảo. Hãy xác nhận với hãng vận chuyển trước khi báo giá.</p>
-<script src="calc.js?v=5"></script>
+<script src="calc.js?v=6"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const fmt = (n, d = 2) => n.toLocaleString("vi-VN", { maximumFractionDigits: d });
@@ -89,7 +89,7 @@ function render() {
     return `<tr><td>${c.name}</td><td>${fmt((t.cbm / vol) * 100, 1)}% thể tích, ${fmt((t.kg / c.maxKg) * 100, 1)}% tải trọng</td></tr>`;
   }).join("");
   const warnings = single ? [] : items.flatMap((it, i) => {
-    const bad = CONTAINERS.filter((c) => !fitOneType(it, c, $("upright").checked).count).map((c) => c.name);
+    const bad = CONTAINERS.filter((c) => !canLoad(it, c, $("upright").checked)).map((c) => c.name);
     return bad.length ? [`Loại kiện ${i + 1} không xếp được vào ${bad.join(", ")} (quá kích thước hoặc tải trọng).`] : [];
   });
   $("error").textContent = warnings.join(" ");
