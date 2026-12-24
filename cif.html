@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tính giá FOB sang CFR, CIF</title>
+<link rel="stylesheet" href="style.css?v=2">
+</head>
+<body>
+<nav><a href="index.html">Cước và container</a> | <a href="pallet.html">Vị trí pallet trong kho</a> | <strong>Giá FOB → CIF</strong></nav>
+<h1>Tính giá FOB sang CFR, CIF</h1>
+<p>Mọi số tiền dùng cùng một loại tiền, ví dụ USD. Số lẻ dùng dấu phẩy hoặc chấm; không gõ dấu phân cách hàng nghìn (gõ 1500, không gõ 1.500).</p>
+
+<div id="input" class="fields">
+  <label>Số lượng hàng (ví dụ tấn) <input name="qty" inputmode="decimal" value="100"></label>
+  <label>Giá FOB mỗi đơn vị hàng <input name="fob" inputmode="decimal" value="1000"></label>
+  <label>Cước mỗi đơn vị tính cước <input name="freightRate" inputmode="decimal" value="1200"></label>
+  <label>Số đơn vị tính cước <input name="freightQty" inputmode="decimal" value="5"></label>
+  <label>Tỷ lệ phí bảo hiểm (%) <input name="insurance" inputmode="decimal" value="0,5"></label>
+  <label>Mức bảo hiểm (% giá CIF) <input name="cover" inputmode="decimal" value="110"></label>
+  <label>Lãi suất (%/năm) <input name="interest" inputmode="decimal" value="0"></label>
+  <label>Số tháng trả chậm <input name="months" inputmode="decimal" value="0"></label>
+</div>
+<p>Cước tính theo container: nhập cước một container và số container. Cước tính theo tấn: nhập cước một tấn và số tấn.</p>
+<p id="error" class="error" role="alert"></p>
+<div id="result" aria-live="polite"></div>
+
+<h2>Công thức</h2>
+<ul>
+  <li>CFR = FOB + cước vận chuyển</li>
+  <li>CIF = CFR / (1 − tỷ lệ phí × mức bảo hiểm). Phải chia vì phí bảo hiểm tính trên chính giá CIF</li>
+  <li>Phí bảo hiểm = CIF × mức bảo hiểm × tỷ lệ phí</li>
+  <li>CIF trả chậm = CIF × (1 + lãi suất năm × số tháng / 12)</li>
+</ul>
+<p><strong>Mức bảo hiểm:</strong> thông lệ là 110% giá CIF. Một số bài tập tính trên đúng giá CIF, khi đó nhập 100.</p>
+<p><strong>Trả chậm:</strong> trang này tính lãi đơn trên toàn bộ giá CIF trả ngay. Đề bài hoặc hợp đồng có thể tính cách khác, ví dụ chỉ tính lãi trên giá FOB.</p>
+<p>Kết quả chỉ để tham khảo, chưa gồm phụ phí của hãng tàu, thuế và chi phí tại cảng đến.</p>
+<script src="calc.js?v=3"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const fmt = (n) => n.toLocaleString("vi-VN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+function render() {
+  const inputs = [...$("input").querySelectorAll("input")];
+  const zero = { zero: true };
+  $("result").innerHTML = "";
+  $("error").textContent = checkInputs(inputs, "", { freightRate: zero, insurance: zero, interest: zero, months: zero });
+  if ($("error").textContent) return;
+  const v = Object.fromEntries(inputs.map((i) => [i.name, parseNumber(i.value)]));
+  let r;
+  try { r = fobToCif(v); } catch (e) { $("error").textContent = e.message; return; }
+  const row = (name, total, tag = "td") => `<tr><${tag}>${name}</${tag}><${tag}>${fmt(total)}</${tag}><${tag}>${fmt(total / v.qty)}</${tag}></tr>`;
+  $("result").innerHTML = `<table>
+    <tr><th>Khoản</th><th>Cả lô</th><th>Mỗi đơn vị hàng</th></tr>
+    ${row("Giá FOB", r.fob)}
+    ${row("Cước vận chuyển", r.freight)}
+    ${row("Giá CFR", r.cfr, "th")}
+    ${row("Phí bảo hiểm", r.premium)}
+    ${row(r.interest ? "Giá CIF trả ngay" : "Giá CIF", r.cif, "th")}
+    ${r.interest ? row("Lãi trả chậm", r.interest) + row("Giá CIF trả chậm", r.cifDeferred, "th") : ""}
+  </table>
+  <p>Số tiền bảo hiểm: <strong>${fmt(r.insured)}</strong>.</p>`;
+}
+
+document.addEventListener("input", render);
+render();
+</script>
+</body>
+</html>

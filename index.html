@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
-<nav><strong>Cước và container</strong> | <a href="pallet.html">Vị trí pallet trong kho</a></nav>
+<nav><strong>Cước và container</strong> | <a href="pallet.html">Vị trí pallet trong kho</a> | <a href="cif.html">Giá FOB → CIF</a></nav>
 <h1>Tính CBM, chargeable weight và xếp container</h1>
 <p>Nhập kích thước (cm), khối lượng mỗi kiện (kg) và số kiện. Số lẻ dùng dấu phẩy hoặc chấm; không gõ dấu phân cách hàng nghìn (gõ 1500, không gõ 1.500).</p>
 <div class="wrap"><table id="input">
@@ -26,7 +26,7 @@
   <li>Sea LCL: lấy số lớn hơn giữa CBM và số tấn</li>
 </ul>
 <p>Hệ số và thông số container chỉ để tham khảo. Hãy xác nhận với hãng vận chuyển trước khi báo giá.</p>
-<script src="calc.js?v=2"></script>
+<script src="calc.js?v=3"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const fmt = (n, d = 2) => n.toLocaleString("vi-VN", { maximumFractionDigits: d });

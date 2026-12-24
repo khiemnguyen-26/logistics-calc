@@ -208,6 +208,19 @@ function rowCapacity({ length, side, gap, rows, levels }) {
   return { perRow, positions: perRow * rows, pallets: perRow * rows * levels };
 }
 
+// Giá FOB sang CFR, CIF. insurance, cover, interest tính bằng %; cover là số tiền bảo hiểm so với giá CIF (thường 110).
+function fobToCif({ qty, fob, freightRate, freightQty, insurance, cover, interest = 0, months = 0 }) {
+  requirePositive([qty, fob, freightQty, cover], []);
+  if (![freightRate, insurance, interest, months].every((v) => Number.isFinite(v) && v >= 0)) {
+    throw new Error("Cước, tỷ lệ phí bảo hiểm, lãi suất và số tháng phải là số không âm.");
+  }
+  const share = (insurance / 100) * (cover / 100); // phần của giá CIF dùng để trả phí bảo hiểm
+  if (share >= 1) throw new Error("Tỷ lệ phí bảo hiểm nhân mức bảo hiểm phải nhỏ hơn 100%.");
+  const goods = qty * fob, freight = freightRate * freightQty, cfr = goods + freight, cif = cfr / (1 - share);
+  const late = (cif * (interest / 100) * months) / 12;
+  return { fob: goods, freight, cfr, premium: cif * share, insured: (cif * cover) / 100, cif, interest: late, cifDeferred: cif + late };
+}
+
 // Lý do một ô nhập không dùng được, hoặc "" nếu hợp lệ.
 function fieldProblem(text, { integer = false, zero = false } = {}) {
   const s = String(text).trim(), n = parseNumber(s);
@@ -241,4 +254,4 @@ function removeRow(tr) {
   next.querySelector("button").focus();
 }
 
-if (typeof module !== "undefined") module.exports = { CONTAINERS, parseNumber, totals, fitOneType, palletPositions, rowCapacity, fieldProblem };
+if (typeof module !== "undefined") module.exports = { CONTAINERS, parseNumber, totals, fitOneType, palletPositions, rowCapacity, fobToCif, fieldProblem };
