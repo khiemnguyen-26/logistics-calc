@@ -117,3 +117,16 @@ test("FOB sang CIF: từ chối dữ liệu không hợp lệ", () => {
   assert.strictEqual(fobToCif(ok).cif, 1);
   for (const bad of [{ qty: 0 }, { fob: NaN }, { freightRate: -1 }, { insurance: 95 }, { months: NaN }]) assert.throws(() => fobToCif({ ...ok, ...bad }));
 });
+
+test("ô tỷ lệ % nhận ba số lẻ, ô khác vẫn chặn kiểu hàng nghìn", () => {
+  assert.strictEqual(parseNumber("1,125", true), 1.125);
+  assert.strictEqual(fieldProblem("1,125", { small: true }), "");
+  assert.match(fieldProblem("1,125"), /hàng nghìn/);
+  assert.match(fieldProblem("1.500.000", { small: true }), /hàng nghìn/);
+});
+
+test("số quá lớn bị từ chối, cước bằng 0 được chấp nhận", () => {
+  assert.match(fieldProblem("9".repeat(200)), /quá lớn/);
+  assert.strictEqual(fieldProblem("1000000000000"), "");
+  assert.strictEqual(fobToCif({ qty: 2, fob: 50, freightRate: 0, freightQty: 0, insurance: 0, cover: 110 }).cif, 100);
+});
