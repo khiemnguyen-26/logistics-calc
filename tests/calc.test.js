@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert");
-const { CONTAINERS, parseNumber, totals, fitOneType, palletPositions, rowCapacity, fieldProblem } = require("../calc.js");
+const { CONTAINERS, parseNumber, totals, fitOneType, palletPositions, rowCapacity, fobToCif, fieldProblem } = require("../calc.js");
 
 const box = { l: 60, w: 40, h: 40, kg: 15, qty: 100 };
 
@@ -94,4 +94,26 @@ test("fieldProblem nêu đúng lý do ô nhập sai", () => {
   for (const s of ["13.000", "1,500", "1.500.000"]) assert.match(fieldProblem(s), /hàng nghìn/);
   for (const s of ["abc", "-5", "9".repeat(400)]) assert.match(fieldProblem(s), /không phải số/);
   assert.match(fieldProblem("2,5", { integer: true }), /số nguyên/);
+});
+
+// Slide môn học, chương Bảo hiểm: C = 250.000, F = 50.000, R = 0,5%, bảo hiểm đúng giá CIF.
+test("FOB sang CIF: ví dụ có đáp án trong slide", () => {
+  const r = fobToCif({ qty: 1, fob: 250000, freightRate: 50000, freightQty: 1, insurance: 0.5, cover: 100 });
+  assert.strictEqual(r.cif.toFixed(2), "301507.54");
+  assert.strictEqual(r.premium.toFixed(2), "1507.54");
+});
+
+test("FOB sang CIF: mức 110%, cước theo container, trả chậm", () => {
+  const r = fobToCif({ qty: 100, fob: 1000, freightRate: 1200, freightQty: 5, insurance: 0.5, cover: 110, interest: 12, months: 1 });
+  assert.strictEqual(r.cfr, 106000);
+  assert.ok(Math.abs(r.cif - 106000 / 0.9945) < 1e-6);
+  assert.ok(Math.abs(r.premium - r.insured * 0.005) < 1e-6);
+  assert.ok(Math.abs(r.cfr + r.premium - r.cif) < 1e-6);
+  assert.ok(Math.abs(r.cifDeferred - r.cif * 1.01) < 1e-6);
+});
+
+test("FOB sang CIF: từ chối dữ liệu không hợp lệ", () => {
+  const ok = { qty: 1, fob: 1, freightRate: 0, freightQty: 1, insurance: 0, cover: 110 };
+  assert.strictEqual(fobToCif(ok).cif, 1);
+  for (const bad of [{ qty: 0 }, { fob: NaN }, { freightRate: -1 }, { insurance: 95 }, { months: NaN }]) assert.throws(() => fobToCif({ ...ok, ...bad }));
 });
