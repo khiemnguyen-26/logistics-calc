@@ -130,3 +130,14 @@ test("số quá lớn bị từ chối, cước bằng 0 được chấp nhận"
   assert.strictEqual(fieldProblem("1000000000000"), "");
   assert.strictEqual(fobToCif({ qty: 2, fob: 50, freightRate: 0, freightQty: 0, insurance: 0, cover: 110 }).cif, 100);
 });
+
+// Đề 63 (lời giải công bố): CIF trả chậm 2 tháng 605, F = 45, r = 0,25%, lãi 6%/năm. FOB trả ngay 552,8.
+test("lãi trả chậm tính trên FOB", () => {
+  const de63 = { qty: 1, fob: 558.3375 / 1.01, freightRate: 45, freightQty: 1, insurance: 0.25, cover: 110, interest: 6, months: 2 };
+  assert.strictEqual(de63.fob.toFixed(1), "552.8");
+  const r = fobToCif({ ...de63, interestOn: "fob" });
+  assert.strictEqual(r.cifDeferred.toFixed(2), "605.00");
+  assert.ok(Math.abs(r.fob + r.interest + r.freight + r.premium - r.cifDeferred) < 1e-9);
+  assert.ok(fobToCif(de63).cifDeferred > r.cifDeferred);
+  assert.strictEqual(fobToCif({ ...de63, months: 0, interestOn: "fob" }).cif, fobToCif({ ...de63, months: 0 }).cif);
+});
