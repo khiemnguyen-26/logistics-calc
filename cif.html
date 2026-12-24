@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tính giá FOB sang CFR, CIF</title>
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <nav><a href="index.html">Cước và container</a> | <a href="pallet.html">Vị trí pallet trong kho</a> | <strong>Giá FOB → CIF</strong></nav>
@@ -20,6 +20,7 @@
   <label>Mức bảo hiểm (% giá CIF) <input name="cover" inputmode="decimal" value="110"></label>
   <label>Lãi suất (%/năm) <input name="interest" inputmode="decimal" value="0"></label>
   <label>Số tháng trả chậm <input name="months" inputmode="decimal" value="0"></label>
+  <label>Lãi trả chậm tính trên <select id="interestOn"><option value="cif">Giá CIF</option><option value="fob">Giá FOB</option></select></label>
 </div>
 <p>Cước tính theo container: nhập cước một container và số container. Cước tính theo tấn: nhập cước một tấn và số tấn.</p>
 <p id="error" class="error" role="alert"></p>
@@ -30,12 +31,13 @@
   <li>CFR = FOB + cước vận chuyển</li>
   <li>CIF = CFR / (1 − tỷ lệ phí × mức bảo hiểm). Phải chia vì phí bảo hiểm tính trên chính giá CIF</li>
   <li>Phí bảo hiểm = CIF × mức bảo hiểm × tỷ lệ phí</li>
-  <li>CIF trả chậm = CIF × (1 + lãi suất năm × số tháng / 12)</li>
+  <li>Lãi tính trên CIF: CIF trả chậm = CIF × (1 + lãi suất năm × số tháng / 12)</li>
+  <li>Lãi tính trên FOB: FOB trả chậm = FOB × (1 + lãi suất năm × số tháng / 12), rồi cộng cước và tính CIF như trên</li>
 </ul>
-<p><strong>Mức bảo hiểm:</strong> thông lệ là 110% giá CIF. Một số bài tập tính trên đúng giá CIF, khi đó nhập 100.</p>
-<p><strong>Trả chậm:</strong> trang này tính lãi đơn trên toàn bộ giá CIF trả ngay. Đề bài hoặc hợp đồng có thể tính cách khác, ví dụ chỉ tính lãi trên giá FOB.</p>
+<p><strong>Mức bảo hiểm:</strong> thông lệ là 110% giá CIF, cũng là mức tối thiểu của UCP 600 điều 28(f)(ii) khi L/C không quy định khác. Một số bài tập tính trên đúng giá CIF, khi đó nhập 100.</p>
+<p><strong>Trả chậm:</strong> trang này tính lãi đơn. Chọn giá CIF khi người mua trả chậm toàn bộ giá CIF; chọn giá FOB khi đề bài hoặc hợp đồng chỉ tính lãi trên tiền hàng.</p>
 <p>Kết quả chỉ để tham khảo, chưa gồm phụ phí của hãng tàu, thuế và chi phí tại cảng đến.</p>
-<script src="calc.js?v=4"></script>
+<script src="calc.js?v=5"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => n.toLocaleString("vi-VN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -48,7 +50,8 @@ function render() {
   if ($("error").textContent) return;
   const v = Object.fromEntries(inputs.map((i) => [i.name, parseNumber(i.value, i.name === "insurance" || i.name === "interest")]));
   let r;
-  try { r = fobToCif(v); } catch (e) {
+  const onFob = $("interestOn").value === "fob";
+  try { r = fobToCif({ ...v, interestOn: $("interestOn").value }); } catch (e) {
     // Từng ô đều hợp lệ, nên chỉ còn trường hợp tỷ lệ phí nhân mức bảo hiểm quá lớn.
     $("error").textContent = e.message;
     inputs.filter((i) => i.name === "insurance" || i.name === "cover").forEach((i) => i.setAttribute("aria-invalid", "true"));
@@ -62,18 +65,20 @@ function render() {
   const row = (name, total, tag = "td") => `<tr><${tag}>${name}</${tag}><${tag}>${fmt(total)}</${tag}><${tag}>${fmt(total / v.qty)}</${tag}></tr>`;
   $("result").innerHTML = `${notes.map((n) => `<p><strong>Lưu ý:</strong> ${n}</p>`).join("")}<table>
     <tr><th>Khoản</th><th>Cả lô</th><th>Mỗi đơn vị hàng</th></tr>
-    ${row("Giá FOB", r.fob)}
+    ${r.interest && onFob ? row("Giá FOB trả ngay", r.fob) + row("Lãi trả chậm", r.interest) + row("Giá FOB trả chậm", r.fob + r.interest, "th") : row("Giá FOB", r.fob)}
     ${row("Cước vận chuyển", r.freight)}
-    ${row("Giá CFR", r.cfr, "th")}
+    ${row(r.interest && onFob ? "Giá CFR trả chậm" : "Giá CFR", r.cfr, "th")}
     ${row("Phí bảo hiểm", r.premium)}
-    ${row(r.interest ? "Giá CIF trả ngay" : "Giá CIF", r.cif, "th")}
-    ${r.interest ? row("Lãi trả chậm", r.interest) + row("Giá CIF trả chậm", r.cifDeferred, "th") : ""}
+    ${row(!r.interest ? "Giá CIF" : onFob ? "Giá CIF trả chậm" : "Giá CIF trả ngay", r.cif, "th")}
+    ${r.interest && !onFob ? row("Lãi trả chậm", r.interest) + row("Giá CIF trả chậm", r.cifDeferred, "th") : ""}
   </table>
   <p>Số tiền bảo hiểm: <strong>${fmt(r.insured)}</strong>.</p>`;
 }
 
 document.addEventListener("input", render);
 render();
+// Bấm Back: trình duyệt có thể khôi phục ô nhập sau khi đã tính, nên tính lại.
+window.addEventListener("pageshow", () => render());
 </script>
 </body>
 </html>

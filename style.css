@@ -6,7 +6,7 @@ th:first-child,td:first-child{text-align:left}
 button{padding:8px 12px;margin-right:8px;cursor:pointer}
 nav{margin-bottom:16px}
 .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
-.fields input{display:block;width:100%;box-sizing:border-box;padding:4px}
+.fields input,.fields select{display:block;width:100%;box-sizing:border-box;padding:4px}
 #error,.error{color:#b00020}
 #input th,#input td{text-align:left}
 input[aria-invalid=true]{border:2px solid #b00020;background:#fdecee}
@@ -22,6 +22,10 @@ input[aria-invalid=true]{border:2px solid #b00020;background:#fdecee}
 }
 @media print{
   nav,button{display:none}
+  body{padding:0;font-size:14px}
+  h1{margin:0 0 8px}
+  h2{margin:12px 0 6px}
+  p,ul{margin:6px 0}
   .load{break-inside:avoid}
   h2,h3,h4{break-after:avoid}
 }

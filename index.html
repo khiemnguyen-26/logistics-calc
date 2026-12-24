@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tính CBM, chargeable weight và xếp container</title>
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <nav><strong>Cước và container</strong> | <a href="pallet.html">Vị trí pallet trong kho</a> | <a href="cif.html">Giá FOB → CIF</a></nav>
@@ -26,7 +26,7 @@
   <li>Sea LCL: lấy số lớn hơn giữa CBM và số tấn</li>
 </ul>
 <p>Hệ số và thông số container chỉ để tham khảo. Hãy xác nhận với hãng vận chuyển trước khi báo giá.</p>
-<script src="calc.js?v=4"></script>
+<script src="calc.js?v=5"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const fmt = (n, d = 2) => n.toLocaleString("vi-VN", { maximumFractionDigits: d });
@@ -116,6 +116,8 @@ $("add").onclick = () => { addRow([40, 30, 30, 10, 10]); render(); };
 document.addEventListener("input", render);
 addRow([60, 40, 40, 15, 100]);
 render();
+// Bấm Back: trình duyệt có thể khôi phục ô nhập sau khi đã tính, nên tính lại.
+window.addEventListener("pageshow", () => render());
 </script>
 </body>
 </html>
