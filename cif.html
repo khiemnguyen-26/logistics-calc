@@ -35,22 +35,32 @@
 <p><strong>Mức bảo hiểm:</strong> thông lệ là 110% giá CIF. Một số bài tập tính trên đúng giá CIF, khi đó nhập 100.</p>
 <p><strong>Trả chậm:</strong> trang này tính lãi đơn trên toàn bộ giá CIF trả ngay. Đề bài hoặc hợp đồng có thể tính cách khác, ví dụ chỉ tính lãi trên giá FOB.</p>
 <p>Kết quả chỉ để tham khảo, chưa gồm phụ phí của hãng tàu, thuế và chi phí tại cảng đến.</p>
-<script src="calc.js?v=3"></script>
+<script src="calc.js?v=4"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 const fmt = (n) => n.toLocaleString("vi-VN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 function render() {
   const inputs = [...$("input").querySelectorAll("input")];
-  const zero = { zero: true };
+  const zero = { zero: true }, rate = { zero: true, small: true };
   $("result").innerHTML = "";
-  $("error").textContent = checkInputs(inputs, "", { freightRate: zero, insurance: zero, interest: zero, months: zero });
+  $("error").textContent = checkInputs(inputs, "", { freightRate: zero, freightQty: zero, insurance: rate, interest: rate, months: zero });
   if ($("error").textContent) return;
-  const v = Object.fromEntries(inputs.map((i) => [i.name, parseNumber(i.value)]));
+  const v = Object.fromEntries(inputs.map((i) => [i.name, parseNumber(i.value, i.name === "insurance" || i.name === "interest")]));
   let r;
-  try { r = fobToCif(v); } catch (e) { $("error").textContent = e.message; return; }
+  try { r = fobToCif(v); } catch (e) {
+    // Từng ô đều hợp lệ, nên chỉ còn trường hợp tỷ lệ phí nhân mức bảo hiểm quá lớn.
+    $("error").textContent = e.message;
+    inputs.filter((i) => i.name === "insurance" || i.name === "cover").forEach((i) => i.setAttribute("aria-invalid", "true"));
+    return;
+  }
+  const notes = [];
+  if (v.cover < 100) notes.push(`Mức bảo hiểm đang là ${v.cover.toLocaleString("vi-VN")}% giá CIF, thấp hơn giá trị lô hàng. Nếu muốn nói 110% thì nhập 110.`);
+  if (v.interest && !v.months) notes.push("Đã có lãi suất nhưng số tháng trả chậm là 0, nên chưa tính lãi.");
+  if (!v.interest && v.months) notes.push("Đã có số tháng trả chậm nhưng lãi suất là 0, nên chưa tính lãi.");
+  if (v.freightRate && !v.freightQty) notes.push("Đã có cước nhưng số đơn vị tính cước là 0, nên chưa tính cước.");
   const row = (name, total, tag = "td") => `<tr><${tag}>${name}</${tag}><${tag}>${fmt(total)}</${tag}><${tag}>${fmt(total / v.qty)}</${tag}></tr>`;
-  $("result").innerHTML = `<table>
+  $("result").innerHTML = `${notes.map((n) => `<p><strong>Lưu ý:</strong> ${n}</p>`).join("")}<table>
     <tr><th>Khoản</th><th>Cả lô</th><th>Mỗi đơn vị hàng</th></tr>
     ${row("Giá FOB", r.fob)}
     ${row("Cước vận chuyển", r.freight)}

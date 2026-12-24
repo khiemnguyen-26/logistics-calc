@@ -7,9 +7,10 @@ const CONTAINERS = [
 ];
 
 // Nhận cả "60,5" và "60.5". Trả về NaN nếu chuỗi lạ hoặc dễ hiểu nhầm là hàng nghìn ("1.500").
-function parseNumber(text) {
+// small: ô luôn là số nhỏ (tỷ lệ %), nên "1,125" chắc chắn là số lẻ.
+function parseNumber(text, small = false) {
   const s = String(text).trim();
-  if (!/^\d+([.,]\d+)?$/.test(s) || /^[1-9]\d{0,2}[.,]\d{3}$/.test(s)) return NaN;
+  if (!/^\d+([.,]\d+)?$/.test(s) || (!small && /^[1-9]\d{0,2}[.,]\d{3}$/.test(s))) return NaN;
   return Number(s.replace(",", "."));
 }
 
@@ -210,9 +211,9 @@ function rowCapacity({ length, side, gap, rows, levels }) {
 
 // Giá FOB sang CFR, CIF. insurance, cover, interest tính bằng %; cover là số tiền bảo hiểm so với giá CIF (thường 110).
 function fobToCif({ qty, fob, freightRate, freightQty, insurance, cover, interest = 0, months = 0 }) {
-  requirePositive([qty, fob, freightQty, cover], []);
-  if (![freightRate, insurance, interest, months].every((v) => Number.isFinite(v) && v >= 0)) {
-    throw new Error("Cước, tỷ lệ phí bảo hiểm, lãi suất và số tháng phải là số không âm.");
+  requirePositive([qty, fob, cover], []);
+  if (![freightRate, freightQty, insurance, interest, months].every((v) => Number.isFinite(v) && v >= 0)) {
+    throw new Error("Cước, số đơn vị tính cước, tỷ lệ phí bảo hiểm, lãi suất và số tháng phải là số không âm.");
   }
   const share = (insurance / 100) * (cover / 100); // phần của giá CIF dùng để trả phí bảo hiểm
   if (share >= 1) throw new Error("Tỷ lệ phí bảo hiểm nhân mức bảo hiểm phải nhỏ hơn 100%.");
@@ -222,11 +223,12 @@ function fobToCif({ qty, fob, freightRate, freightQty, insurance, cover, interes
 }
 
 // Lý do một ô nhập không dùng được, hoặc "" nếu hợp lệ.
-function fieldProblem(text, { integer = false, zero = false } = {}) {
-  const s = String(text).trim(), n = parseNumber(s);
+function fieldProblem(text, { integer = false, zero = false, small = false } = {}) {
+  const s = String(text).trim(), n = parseNumber(s, small);
   if (!s) return "chưa nhập";
-  if (/^[1-9]\d{0,2}([.,]\d{3})+$/.test(s)) return "không gõ dấu phân cách hàng nghìn";
+  if (Number.isNaN(n) && /^[1-9]\d{0,2}([.,]\d{3})+$/.test(s)) return "không gõ dấu phân cách hàng nghìn";
   if (!Number.isFinite(n)) return "không phải số hợp lệ";
+  if (n > 1e12) return "số quá lớn";
   if (n === 0 && !zero) return "phải lớn hơn 0";
   if (integer && !Number.isInteger(n)) return "phải là số nguyên";
   return "";
